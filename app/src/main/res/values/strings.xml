@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">ElderGuard</string>
+    <string name="app_tagline">Safe Today, Secure Always.</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_medicine">Med Care</string>
+    <string name="nav_contacts">Contacts</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_family">Family</string>
+    <string name="section_medication_care">Medication Care</string>
+
+    <string name="channel_monitoring_name">Fall Monitoring Active</string>
+    <string name="channel_monitoring_desc">Persistent status showing ElderGuard is watching motion sensors for possible falls in the background.</string>
+    <string name="channel_emergency_name">Emergency Fall Alerts</string>
+    <string name="channel_emergency_desc">High-priority 2-minute countdown alerts with alarm sound, voice prompt, and quick response actions.</string>
+    <string name="channel_medicine_name">Medication Care Reminders</string>
+    <string name="channel_medicine_desc">Scheduled audible voice reminders announcing your prescribed medicines until acknowledged.</string>
+    <string name="channel_status_name">System &amp; Reboot Notices</string>
+    <string name="channel_status_desc">Notices when manual action is needed after a reboot or permission change.</string>
+
+    <string name="emergency_prompt_message">Possible fall detected. Are you okay? Please respond. Your emergency contacts will be alerted if you do not respond within two minutes.</string>
+    <string name="emergency_button_ok">I\'M FINE</string>
+    <string name="emergency_button_sos_now">EMERGENCY</string>
+    <string name="medicine_button_ok_single">Medicine Taken</string>
+    <string name="medicine_button_remind_again">Remind Me Again</string>
+    <string name="medicine_button_ok_all">I Took All These Medicines</string>
+    <string name="direction_disclaimer">Estimated direction only — not a medical assessment.</string>
+    <string name="manual_sos_label">SOS EMERGENCY</string>
+    <string name="manual_sos_confirm_title">Send Emergency SOS Now?</string>
+    <string name="manual_sos_confirm_body">ElderGuard will immediately read your latest GPS location and battery level and send an emergency SMS alert to all selected emergency contacts.</string>
+</resources>

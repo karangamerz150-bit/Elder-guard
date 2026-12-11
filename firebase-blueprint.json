@@ -1,0 +1,375 @@
+{
+  "entities": {
+    "EmergencyContact": {
+      "title": "EmergencyContact",
+      "description": "Emergency family or friend contact saved by the elder user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the elder user owning this contact."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the emergency contact (1 to 80 characters)."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Canonical Indian mobile number (+91 followed by 10 digits starting with 6-9, exact length 13)."
+        },
+        "relationship": {
+          "type": "string",
+          "description": "Relationship label such as Daughter, Son, Neighbor (0 to 50 characters)."
+        },
+        "primaryContact": {
+          "type": "boolean",
+          "description": "Whether this contact is designated as the primary emergency contact."
+        },
+        "selectedForAlerts": {
+          "type": "boolean",
+          "description": "Whether this contact receives automatic and manual SOS SMS alerts."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when contact was created. Clients must submit FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when contact was last updated. Clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "phoneNumber",
+        "relationship",
+        "primaryContact",
+        "selectedForAlerts",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmergencyIncident": {
+      "title": "EmergencyIncident",
+      "description": "Recorded fall detection, manual SOS, or test emergency incident with countdown and SMS dispatch audit details.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the elder user owning this incident."
+        },
+        "triggerSource": {
+          "type": "string",
+          "enum": ["AUTO_FALL", "MANUAL_SOS", "LIVE_LOCATION_SHARE", "TEST_SIMULATION"],
+          "description": "Source that initiated the emergency incident."
+        },
+        "fallDirection": {
+          "type": "string",
+          "enum": ["FORWARD", "BACKWARD", "LEFT", "RIGHT", "UNKNOWN"],
+          "description": "Estimated fall direction derived from motion sensors (not a medical assessment)."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "COUNTDOWN_ACTIVE",
+            "CANCELLED_BY_USER",
+            "SOS_DISPATCHING",
+            "ALERT_SENT_TO_CARRIER",
+            "ALERT_DELIVERED",
+            "FALLBACK_REQUIRED",
+            "FAILED"
+          ],
+          "description": "Current lifecycle status of the incident."
+        },
+        "countdownDurationSec": {
+          "type": "integer",
+          "description": "Configured countdown length in seconds (default 120)."
+        },
+        "countdownStartEpochMs": {
+          "type": "integer",
+          "description": "Epoch milliseconds when countdown started."
+        },
+        "countdownEndEpochMs": {
+          "type": "integer",
+          "description": "Epoch milliseconds when countdown completed or was cancelled."
+        },
+        "userResponded": {
+          "type": "boolean",
+          "description": "Whether the elder confirmed I AM OK before alert dispatch."
+        },
+        "sosActivated": {
+          "type": "boolean",
+          "description": "Whether emergency SOS alert workflow was triggered."
+        },
+        "smsDispatched": {
+          "type": "boolean",
+          "description": "Duplicate-prevention lock indicating SMS dispatch already occurred for this incident."
+        },
+        "recipientSummary": {
+          "type": "string",
+          "description": "Comma-separated summary of targeted emergency contacts."
+        },
+        "smsStatusSummary": {
+          "type": "string",
+          "description": "Accurate per-recipient SMS request and delivery status summary."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Optional GPS latitude if available and permitted."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Optional GPS longitude if available and permitted."
+        },
+        "locationAccuracyMeters": {
+          "type": "number",
+          "description": "Optional GPS accuracy radius in meters."
+        },
+        "locationTimestampMs": {
+          "type": "integer",
+          "description": "Optional epoch milliseconds when the GPS fix was captured."
+        },
+        "mapsUrl": {
+          "type": "string",
+          "description": "Optional Google Maps URL generated from the captured coordinates."
+        },
+        "batteryPercent": {
+          "type": "integer",
+          "description": "Actual battery percentage (-1 if unavailable, 0 to 100)."
+        },
+        "charging": {
+          "type": "boolean",
+          "description": "Whether device was charging during the incident."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when incident record was created. Clients must submit FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when incident record was last updated. Clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "triggerSource",
+        "fallDirection",
+        "status",
+        "countdownDurationSec",
+        "countdownStartEpochMs",
+        "userResponded",
+        "sosActivated",
+        "smsDispatched",
+        "recipientSummary",
+        "smsStatusSummary",
+        "batteryPercent",
+        "charging",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CareCircleStatus": {
+      "title": "CareCircleStatus",
+      "description": "Private elder monitoring status and optional location beacon readable only by the elder and explicitly authorized family caregiver emails.",
+      "type": "object",
+      "properties": {
+        "elderUserId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the elder user."
+        },
+        "elderName": {
+          "type": "string",
+          "description": "Display name of the elder user."
+        },
+        "monitoringActive": {
+          "type": "boolean",
+          "description": "Whether background fall monitoring service is actively running."
+        },
+        "fallDetectionEnabled": {
+          "type": "boolean",
+          "description": "Whether automatic fall detection is enabled."
+        },
+        "locationSharingEnabled": {
+          "type": "boolean",
+          "description": "Whether the elder currently allows sharing GPS coordinates with authorized caregivers."
+        },
+        "batteryPercent": {
+          "type": "integer",
+          "description": "Actual battery percentage (-1 to 100)."
+        },
+        "charging": {
+          "type": "boolean",
+          "description": "Whether the elder device is charging."
+        },
+        "activeAlertStatus": {
+          "type": "string",
+          "enum": [
+            "NONE",
+            "COUNTDOWN_ACTIVE",
+            "SOS_DISPATCHING",
+            "ALERT_SENT_TO_CARRIER",
+            "ALERT_DELIVERED",
+            "FALLBACK_REQUIRED",
+            "CANCELLED_BY_USER",
+            "FAILED"
+          ],
+          "description": "Latest emergency status visible to authorized caregivers."
+        },
+        "lastFallDirection": {
+          "type": "string",
+          "enum": ["FORWARD", "BACKWARD", "LEFT", "RIGHT", "UNKNOWN"],
+          "description": "Optional estimated fall direction from the most recent incident."
+        },
+        "lastIncidentSummary": {
+          "type": "string",
+          "description": "Optional human-readable summary of the most recent incident."
+        },
+        "lastIncidentEpochMs": {
+          "type": "integer",
+          "description": "Optional epoch milliseconds of the most recent incident."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Optional latest shared GPS latitude (omitted when location sharing is OFF)."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Optional latest shared GPS longitude (omitted when location sharing is OFF)."
+        },
+        "locationAccuracyMeters": {
+          "type": "number",
+          "description": "Optional GPS accuracy in meters."
+        },
+        "locationTimestampMs": {
+          "type": "integer",
+          "description": "Optional epoch milliseconds when location was captured."
+        },
+        "mapsUrl": {
+          "type": "string",
+          "description": "Optional Google Maps link for the latest shared location."
+        },
+        "authorizedCaregiverEmails": {
+          "type": "array",
+          "description": "Bounded allowlist (max 10) of lowercase Google emails authorized to view this elder's status."
+        },
+        "allowFamilyMedicineManagement": {
+          "type": "boolean",
+          "description": "Optional flag controlled strictly by the elder allowing verified authorized caregivers to view and add/update medicine reminders."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when care circle status was created. Clients must submit FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when care circle status was last updated. Clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "elderUserId",
+        "elderName",
+        "monitoringActive",
+        "fallDetectionEnabled",
+        "locationSharingEnabled",
+        "batteryPercent",
+        "charging",
+        "activeAlertStatus",
+        "authorizedCaregiverEmails",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MedicineSchedule": {
+      "title": "MedicineSchedule",
+      "description": "User-entered prescribed medicine schedule synced optionally for backup and elder-authorized family caregiver assistance.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the elder user."
+        },
+        "name": {
+          "type": "string",
+          "description": "User-entered medicine name (1 to 100 characters)."
+        },
+        "timesPerDay": {
+          "type": "integer",
+          "description": "Number of daily doses (1 to 6)."
+        },
+        "scheduledTimesCsv": {
+          "type": "string",
+          "description": "Comma-separated 24-hour HH:mm scheduled times."
+        },
+        "startDateKey": {
+          "type": "string",
+          "description": "Start date in YYYY-MM-DD format."
+        },
+        "endDateKey": {
+          "type": "string",
+          "description": "Optional end date in YYYY-MM-DD format."
+        },
+        "instructions": {
+          "type": "string",
+          "description": "Optional user-entered instructions (max 200 chars)."
+        },
+        "paused": {
+          "type": "boolean",
+          "description": "Whether reminders for this medicine are paused."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "timesPerDay",
+        "scheduledTimesCsv",
+        "startDateKey",
+        "instructions",
+        "paused",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/contacts/{contactId}": {
+      "schema": {
+        "$ref": "#/entities/EmergencyContact"
+      },
+      "description": "Owner-only synced emergency contacts for an elder user."
+    },
+    "/users/{userId}/incidents/{incidentId}": {
+      "schema": {
+        "$ref": "#/entities/EmergencyIncident"
+      },
+      "description": "Owner-only synced emergency fall and SOS incident records."
+    },
+    "/care_circles/{elderUserId}": {
+      "schema": {
+        "$ref": "#/entities/CareCircleStatus"
+      },
+      "description": "Private elder status and authorized family caregiver sharing record."
+    },
+    "/users/{userId}/medicines/{medicineId}": {
+      "schema": {
+        "$ref": "#/entities/MedicineSchedule"
+      },
+      "description": "Elder-owned medicine schedules, optionally manageable by verified caregivers when elder opts in."
+    }
+  }
+}

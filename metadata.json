@@ -1,0 +1,6 @@
+{
+  "name": "ElderGuard",
+  "description": "Native Android emergency safety app with background fall detection, 2-minute countdown, automatic SIM SMS alerts, GPS sharing, and authorized family caregiver monitoring.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

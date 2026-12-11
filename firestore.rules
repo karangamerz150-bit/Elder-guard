@@ -1,0 +1,304 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidDirection(dir) {
+      return dir in ['FORWARD', 'BACKWARD', 'LEFT', 'RIGHT', 'UNKNOWN'];
+    }
+
+    function isValidTriggerSource(src) {
+      return src in ['AUTO_FALL', 'MANUAL_SOS', 'LIVE_LOCATION_SHARE', 'TEST_SIMULATION'];
+    }
+
+    function isValidIncidentStatus(st) {
+      return st in [
+        'COUNTDOWN_ACTIVE',
+        'CANCELLED_BY_USER',
+        'SOS_DISPATCHING',
+        'ALERT_SENT_TO_CARRIER',
+        'ALERT_DELIVERED',
+        'FALLBACK_REQUIRED',
+        'FAILED'
+      ];
+    }
+
+    function isValidCareAlertStatus(st) {
+      return st in [
+        'NONE',
+        'COUNTDOWN_ACTIVE',
+        'SOS_DISPATCHING',
+        'ALERT_SENT_TO_CARRIER',
+        'ALERT_DELIVERED',
+        'FALLBACK_REQUIRED',
+        'CANCELLED_BY_USER',
+        'FAILED'
+      ];
+    }
+
+    function isAuthorizedCaregiver(data) {
+      return isSignedIn() &&
+        request.auth.token.email != null &&
+        request.auth.token.email_verified == true &&
+        data.authorizedCaregiverEmails is list &&
+        request.auth.token.email.lower() in data.authorizedCaregiverEmails;
+    }
+
+    // Validation Helper: EmergencyContact (strict Indian +91 mobile numbers only)
+    function isValidEmergencyContact(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'name', 'phoneNumber', 'relationship',
+          'primaryContact', 'selectedForAlerts', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'name', 'phoneNumber', 'relationship',
+          'primaryContact', 'selectedForAlerts', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.phoneNumber is string && data.phoneNumber.size() == 13 && data.phoneNumber.matches('^\\+91[6-9][0-9]{9}$') &&
+        data.relationship is string && data.relationship.size() <= 50 &&
+        data.primaryContact is bool &&
+        data.selectedForAlerts is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Validation Helper: EmergencyIncident
+    function isValidEmergencyIncident(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'triggerSource', 'fallDirection', 'status',
+          'countdownDurationSec', 'countdownStartEpochMs',
+          'userResponded', 'sosActivated', 'smsDispatched',
+          'recipientSummary', 'smsStatusSummary',
+          'batteryPercent', 'charging', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'triggerSource', 'fallDirection', 'status',
+          'countdownDurationSec', 'countdownStartEpochMs', 'countdownEndEpochMs',
+          'userResponded', 'sosActivated', 'smsDispatched',
+          'recipientSummary', 'smsStatusSummary',
+          'latitude', 'longitude', 'locationAccuracyMeters', 'locationTimestampMs', 'mapsUrl',
+          'batteryPercent', 'charging', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        data.triggerSource is string && isValidTriggerSource(data.triggerSource) &&
+        data.fallDirection is string && isValidDirection(data.fallDirection) &&
+        data.status is string && isValidIncidentStatus(data.status) &&
+        data.countdownDurationSec is int && data.countdownDurationSec >= 5 && data.countdownDurationSec <= 600 &&
+        data.countdownStartEpochMs is int && data.countdownStartEpochMs >= 0 &&
+        (!('countdownEndEpochMs' in data) || (data.countdownEndEpochMs is int && data.countdownEndEpochMs >= 0)) &&
+        data.userResponded is bool &&
+        data.sosActivated is bool &&
+        data.smsDispatched is bool &&
+        data.recipientSummary is string && data.recipientSummary.size() <= 300 &&
+        data.smsStatusSummary is string && data.smsStatusSummary.size() <= 500 &&
+        (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90)) &&
+        (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180)) &&
+        (!('locationAccuracyMeters' in data) || (data.locationAccuracyMeters is number && data.locationAccuracyMeters >= 0 && data.locationAccuracyMeters <= 50000)) &&
+        (!('locationTimestampMs' in data) || (data.locationTimestampMs is int && data.locationTimestampMs >= 0)) &&
+        (!('mapsUrl' in data) || (data.mapsUrl is string && data.mapsUrl.size() <= 300)) &&
+        data.batteryPercent is int && data.batteryPercent >= -1 && data.batteryPercent <= 100 &&
+        data.charging is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Validation Helper: CareCircleStatus
+    function isValidCareCircleStatus(data, elderUserId) {
+      return data.keys().hasAll([
+          'elderUserId', 'elderName', 'monitoringActive', 'fallDetectionEnabled',
+          'locationSharingEnabled', 'batteryPercent', 'charging',
+          'activeAlertStatus', 'authorizedCaregiverEmails', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'elderUserId', 'elderName', 'monitoringActive', 'fallDetectionEnabled',
+          'locationSharingEnabled', 'batteryPercent', 'charging',
+          'activeAlertStatus', 'lastFallDirection', 'lastIncidentSummary', 'lastIncidentEpochMs',
+          'latitude', 'longitude', 'locationAccuracyMeters', 'locationTimestampMs', 'mapsUrl',
+          'authorizedCaregiverEmails', 'allowFamilyMedicineManagement', 'createdAt', 'updatedAt'
+        ]) &&
+        data.elderUserId is string && data.elderUserId == elderUserId && data.elderUserId == request.auth.uid &&
+        data.elderName is string && data.elderName.size() >= 1 && data.elderName.size() <= 80 &&
+        data.monitoringActive is bool &&
+        data.fallDetectionEnabled is bool &&
+        data.locationSharingEnabled is bool &&
+        data.batteryPercent is int && data.batteryPercent >= -1 && data.batteryPercent <= 100 &&
+        data.charging is bool &&
+        data.activeAlertStatus is string && isValidCareAlertStatus(data.activeAlertStatus) &&
+        (!('lastFallDirection' in data) || (data.lastFallDirection is string && isValidDirection(data.lastFallDirection))) &&
+        (!('lastIncidentSummary' in data) || (data.lastIncidentSummary is string && data.lastIncidentSummary.size() <= 300)) &&
+        (!('lastIncidentEpochMs' in data) || (data.lastIncidentEpochMs is int && data.lastIncidentEpochMs >= 0)) &&
+        (!('latitude' in data) || (data.locationSharingEnabled == true && data.latitude is number && data.latitude >= -90 && data.latitude <= 90)) &&
+        (!('longitude' in data) || (data.locationSharingEnabled == true && data.longitude is number && data.longitude >= -180 && data.longitude <= 180)) &&
+        (!('locationAccuracyMeters' in data) || (data.locationSharingEnabled == true && data.locationAccuracyMeters is number && data.locationAccuracyMeters >= 0 && data.locationAccuracyMeters <= 50000)) &&
+        (!('locationTimestampMs' in data) || (data.locationSharingEnabled == true && data.locationTimestampMs is int && data.locationTimestampMs >= 0)) &&
+        (!('mapsUrl' in data) || (data.locationSharingEnabled == true && data.mapsUrl is string && data.mapsUrl.size() <= 300)) &&
+        (!('allowFamilyMedicineManagement' in data) || data.allowFamilyMedicineManagement is bool) &&
+        data.authorizedCaregiverEmails is list &&
+        data.authorizedCaregiverEmails.size() <= 10 &&
+        (data.authorizedCaregiverEmails.size() == 0 || (data.authorizedCaregiverEmails[0] is string && data.authorizedCaregiverEmails[0].size() <= 120)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isAuthorizedMedicineCaregiver(elderUserId) {
+      return isSignedIn() &&
+        request.auth.token.email != null &&
+        request.auth.token.email_verified == true &&
+        exists(/databases/$(database)/documents/care_circles/$(elderUserId)) &&
+        get(/databases/$(database)/documents/care_circles/$(elderUserId)).data.allowFamilyMedicineManagement == true &&
+        get(/databases/$(database)/documents/care_circles/$(elderUserId)).data.authorizedCaregiverEmails is list &&
+        request.auth.token.email.lower() in get(/databases/$(database)/documents/care_circles/$(elderUserId)).data.authorizedCaregiverEmails;
+    }
+
+    // Validation Helper: MedicineSchedule (strictly user-entered prescribed schedule)
+    function isValidMedicineSchedule(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'name', 'timesPerDay', 'scheduledTimesCsv',
+          'startDateKey', 'instructions', 'paused', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'name', 'timesPerDay', 'scheduledTimesCsv',
+          'startDateKey', 'endDateKey', 'instructions', 'paused', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.timesPerDay is int && data.timesPerDay >= 1 && data.timesPerDay <= 6 &&
+        data.scheduledTimesCsv is string && data.scheduledTimesCsv.size() >= 5 && data.scheduledTimesCsv.size() <= 80 &&
+        data.startDateKey is string && data.startDateKey.size() == 10 && data.startDateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        (!('endDateKey' in data) || (data.endDateKey is string && data.endDateKey.size() == 10 && data.endDateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
+        data.instructions is string && data.instructions.size() <= 200 &&
+        data.paused is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 1. User-scoped Emergency Contacts (PII strictly isolated to owner)
+    match /users/{userId}/contacts/{contactId} {
+      allow get: if isOwner(userId) && isValidId(contactId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(contactId) &&
+        isValidEmergencyContact(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(contactId) &&
+        isValidEmergencyContact(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'phoneNumber', 'relationship', 'primaryContact', 'selectedForAlerts', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(contactId);
+    }
+
+    // 2. User-scoped Emergency Incidents (owner-only with terminal state locking)
+    match /users/{userId}/incidents/{incidentId} {
+      allow get: if isOwner(userId) && isValidId(incidentId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(incidentId) &&
+        isValidEmergencyIncident(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(incidentId) &&
+        isValidEmergencyIncident(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().triggerSource == existing().triggerSource &&
+        incoming().createdAt == existing().createdAt &&
+        // Terminal State Locking: cancelled or fully delivered incidents cannot be mutated
+        existing().status != 'CANCELLED_BY_USER' &&
+        existing().status != 'ALERT_DELIVERED' &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'countdownEndEpochMs', 'userResponded', 'sosActivated', 'smsDispatched',
+          'recipientSummary', 'smsStatusSummary', 'latitude', 'longitude',
+          'locationAccuracyMeters', 'locationTimestampMs', 'mapsUrl',
+          'batteryPercent', 'charging', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(incidentId);
+    }
+
+    // 3. Private Care Circle Status (owner write; owner + verified authorized caregiver read)
+    match /care_circles/{elderUserId} {
+      allow get: if isSignedIn() && isValidId(elderUserId) &&
+        (request.auth.uid == elderUserId || isAuthorizedCaregiver(existing()));
+
+      allow list: if isSignedIn() && resource.data.elderUserId == request.auth.uid;
+      allow list: if isSignedIn() &&
+        request.auth.token.email != null &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email.lower() in resource.data.authorizedCaregiverEmails;
+
+      allow create: if isOwner(elderUserId) &&
+        isValidId(elderUserId) &&
+        isValidCareCircleStatus(incoming(), elderUserId);
+
+      allow update: if isOwner(elderUserId) &&
+        isValidId(elderUserId) &&
+        isValidCareCircleStatus(incoming(), elderUserId) &&
+        incoming().elderUserId == existing().elderUserId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'elderName', 'monitoringActive', 'fallDetectionEnabled', 'locationSharingEnabled',
+          'batteryPercent', 'charging', 'activeAlertStatus', 'lastFallDirection',
+          'lastIncidentSummary', 'lastIncidentEpochMs', 'latitude', 'longitude',
+          'locationAccuracyMeters', 'locationTimestampMs', 'mapsUrl',
+          'authorizedCaregiverEmails', 'allowFamilyMedicineManagement', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(elderUserId) && isValidId(elderUserId);
+    }
+
+    // 4. User-scoped Medicine Schedules (owner full CRUD; verified family caregiver read/create/update ONLY if elder enabled it)
+    match /users/{userId}/medicines/{medicineId} {
+      allow get: if (isOwner(userId) || isAuthorizedMedicineCaregiver(userId)) && isValidId(medicineId);
+      allow list: if isOwner(userId) || isAuthorizedMedicineCaregiver(userId);
+
+      allow create: if (isOwner(userId) || isAuthorizedMedicineCaregiver(userId)) &&
+        isValidId(medicineId) &&
+        isValidMedicineSchedule(incoming(), userId);
+
+      allow update: if (isOwner(userId) || isAuthorizedMedicineCaregiver(userId)) &&
+        isValidId(medicineId) &&
+        isValidMedicineSchedule(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'timesPerDay', 'scheduledTimesCsv', 'startDateKey', 'endDateKey',
+          'instructions', 'paused', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(medicineId);
+    }
+  }
+}
